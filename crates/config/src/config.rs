@@ -1,4 +1,5 @@
 //! Configuration files.
+use alloy_primitives::Address;
 use reth_network_types::{PeersConfig, SessionsConfig};
 use reth_prune_types::{PruneModes, MINIMUM_UNWIND_SAFE_DISTANCE};
 use reth_stages_types::ExecutionStageThresholds;
@@ -32,6 +33,8 @@ pub struct Config {
     /// Configuration for static files.
     #[cfg_attr(feature = "serde", serde(default))]
     pub static_files: StaticFilesConfig,
+    /// Configuration for partial state.
+    pub partial_state: PartialStateConfig,
 }
 
 impl Config {
@@ -515,6 +518,20 @@ impl StaticFilesConfig {
     }
 }
 
+/// Configuration for selective retention of contract storage and bytecode.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default))]
+pub struct PartialStateConfig {
+    /// Whether partial state mode is requested. Disabled by default.
+    pub enabled: bool,
+    /// Contracts whose storage and bytecode should be retained.
+    pub contracts: Vec<Address>,
+    /// Optional path to a JSON file of tracked contract addresses.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub contracts_file: Option<PathBuf>,
+}
+
 /// History stage configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -791,6 +808,14 @@ mod tests {
             // Compare the loaded config with the original config
             assert_eq!(config, loaded_config);
         })
+    }
+
+    #[test]
+    fn partial_state_defaults_to_default() {
+        let config = Config::default();
+        assert!(!config.partial_state.enabled);
+        assert!(config.partial_state.contracts.is_empty());
+        assert_eq!(config.partial_state.contracts_file, None);
     }
 
     // ensures config deserialization is backwards compatible
